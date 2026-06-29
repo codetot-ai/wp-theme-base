@@ -15,6 +15,7 @@ require_once CODETOT_DIR . '/inc/setup.php';
 require_once CODETOT_DIR . '/inc/cleanup.php';
 require_once CODETOT_DIR . '/inc/enqueue.php';
 require_once CODETOT_DIR . '/inc/critical-css.php';
+require_once CODETOT_DIR . '/inc/admin-columns.php';
 
 // Helpers.
 require_once CODETOT_DIR . '/inc/helpers/env.php';

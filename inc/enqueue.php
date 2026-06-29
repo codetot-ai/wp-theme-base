@@ -5,15 +5,40 @@
  * CSS load order in <head>:
  * 1. Font preload (priority 0)
  * 2. Font CSS inline (priority 1)
- * 3. Critical CSS inline (priority 1) — see critical-css.php
- * 4. Variables CSS inline (priority 2)
- * 5. Bootstrap CSS enqueued (deferred when critical CSS exists)
- * 6. Main theme CSS enqueued (deferred when critical CSS exists)
+ * 3. Bootstrap CSS inline (priority 2)
+ * 4. Critical CSS inline (priority 2) — see critical-css.php
+ * 5. Variables CSS inline (priority 2)
+ * 6. Main theme CSS deferred (default priority)
  *
  * @package codetot
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Mark Vite dev scripts as ES modules.
+ *
+ * @param string $tag    Script tag HTML.
+ * @param string $handle Script handle.
+ * @param string $src    Script source URL.
+ * @return string
+ */
+function codetot_mark_vite_scripts_as_modules( $tag, $handle, $src ) {
+	if ( ! codetot_is_vite_dev_mode() ) {
+		return $tag;
+	}
+
+	if ( ! in_array( $handle, [ 'codetot-vite-client', 'codetot-script' ], true ) ) {
+		return $tag;
+	}
+
+	return sprintf(
+		'<script type="module" src="%1$s" id="%2$s-js"></script>',
+		esc_url( $src ),
+		esc_attr( $handle )
+	);
+}
+add_filter( 'script_loader_tag', 'codetot_mark_vite_scripts_as_modules', 20, 3 );
 
 /**
  * Preload critical font files.
@@ -39,6 +64,10 @@ add_action( 'wp_head', 'codetot_preload_fonts', 0 );
  * Inline font CSS in <head>.
  */
 function codetot_inline_font_css() {
+	if ( codetot_is_vite_dev_mode() ) {
+		return;
+	}
+
 	$font_css_path = CODETOT_DIR . '/assets/dist/font.css';
 	if ( ! file_exists( $font_css_path ) ) {
 		return;
@@ -56,10 +85,14 @@ function codetot_inline_font_css() {
 add_action( 'wp_head', 'codetot_inline_font_css', 1 );
 
 /**
- * Inline Bootstrap CSS only when no critical CSS exists.
- * When critical CSS is available, Bootstrap is enqueued and deferred instead.
+ * Inline Bootstrap CSS in <head>.
+ * When critical CSS is available, Bootstrap is deferred instead.
  */
 function codetot_inline_bootstrap_css() {
+	if ( codetot_is_vite_dev_mode() ) {
+		return;
+	}
+
 	// Skip inline when critical CSS will handle above-the-fold.
 	if ( codetot_get_critical_css_path() ) {
 		return;
@@ -79,6 +112,10 @@ add_action( 'wp_head', 'codetot_inline_bootstrap_css', 2 );
  * Inline CSS variables in <head>.
  */
 function codetot_inline_variables_css() {
+	if ( codetot_is_vite_dev_mode() ) {
+		return;
+	}
+
 	$variables_path = CODETOT_DIR . '/variables.css';
 	if ( ! file_exists( $variables_path ) ) {
 		return;
@@ -100,17 +137,26 @@ add_action( 'wp_head', 'codetot_inline_variables_css', 2 );
  * Enqueue main front-end styles and scripts.
  */
 function codetot_enqueue_assets() {
-	// Bootstrap CSS (enqueued so it can be deferred when critical CSS exists).
-	if ( codetot_get_critical_css_path() ) {
-		$bootstrap_file = CODETOT_DIR . '/assets/dist/bootstrap.css';
-		if ( file_exists( $bootstrap_file ) ) {
-			wp_enqueue_style(
-				'codetot-bootstrap',
-				CODETOT_URI . '/assets/dist/bootstrap.css',
-				[],
-				filemtime( $bootstrap_file )
-			);
-		}
+	if ( codetot_is_vite_dev_mode() ) {
+		$vite_dev_server_url = codetot_get_vite_dev_server_url();
+
+		wp_enqueue_script(
+			'codetot-vite-client',
+			$vite_dev_server_url . '/@vite/client',
+			[],
+			null,
+			false
+		);
+
+		wp_enqueue_script(
+			'codetot-script',
+			$vite_dev_server_url . '/src/js/main.js',
+			[],
+			null,
+			true
+		);
+
+		return;
 	}
 
 	// Main stylesheet (compiled by Vite).

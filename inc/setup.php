@@ -11,6 +11,8 @@ defined( 'ABSPATH' ) || exit;
  * Register theme supports, menus, and image sizes.
  */
 function codetot_theme_setup() {
+	load_theme_textdomain( 'codetot', get_template_directory() . '/languages' );
+
 	add_theme_support( 'title-tag' );
 	add_theme_support( 'post-thumbnails' );
 	add_theme_support( 'custom-logo' );
@@ -18,20 +20,19 @@ function codetot_theme_setup() {
 
 	add_theme_support(
 		'html5',
-		array(
+		[
 			'search-form',
 			'comment-form',
 			'comment-list',
 			'gallery',
 			'caption',
-		)
+		]
 	);
 
 	register_nav_menus(
-		array(
+		[
 			'primary-menu' => __( 'Primary Menu', 'codetot' ),
-			'footer-menu'  => __( 'Footer Menu', 'codetot' ),
-		)
+		]
 	);
 }
 add_action( 'after_setup_theme', 'codetot_theme_setup' );

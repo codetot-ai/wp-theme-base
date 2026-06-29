@@ -7,7 +7,7 @@ set -euo pipefail
 #
 # Usage:
 #   Interactive:     bash setup.sh
-#   Non-interactive: bash setup.sh --slug my-theme --name "My Theme" ...
+#   Non-interactive: bash setup.sh --slug my-theme --name "My Theme"
 #   Dry run:         bash setup.sh --slug my-theme --dry-run
 #
 # Options:
@@ -16,6 +16,7 @@ set -euo pipefail
 #   --namespace NS       PHP namespace prefix (e.g. ClientTheme)
 #   --url URL            Local dev URL (e.g. http://client.test)
 #   --author AUTHOR      Author name (e.g. "Your Name")
+#   --email EMAIL        Author email (e.g. dev@example.com)
 #   --composer PKG       Composer package name (e.g. your-org/client-theme)
 #   --dry-run            Show what would change without modifying files
 #   --yes, -y            Skip confirmation prompt
@@ -26,6 +27,7 @@ THEME_SLUG=""
 THEME_NAMESPACE=""
 DEV_URL=""
 AUTHOR_NAME=""
+AUTHOR_EMAIL=""
 COMPOSER_NAME=""
 DRY_RUN=false
 AUTO_YES=false
@@ -38,6 +40,7 @@ while [[ $# -gt 0 ]]; do
 		--namespace)  THEME_NAMESPACE="$2"; shift 2 ;;
 		--url)        DEV_URL="$2"; shift 2 ;;
 		--author)     AUTHOR_NAME="$2"; shift 2 ;;
+		--email)      AUTHOR_EMAIL="$2"; shift 2 ;;
 		--composer)   COMPOSER_NAME="$2"; shift 2 ;;
 		--dry-run)    DRY_RUN=true; shift ;;
 		--yes|-y)     AUTO_YES=true; shift ;;
@@ -79,6 +82,11 @@ if [[ -z "$AUTHOR_NAME" ]]; then
 	AUTHOR_NAME="${AUTHOR_NAME:-CODE TOT}"
 fi
 
+if [[ -z "$AUTHOR_EMAIL" ]]; then
+	read -rp "Author email [tech@codetot.com]: " AUTHOR_EMAIL
+	AUTHOR_EMAIL="${AUTHOR_EMAIL:-tech@codetot.com}"
+fi
+
 if [[ -z "$COMPOSER_NAME" ]]; then
 	DEFAULT_COMPOSER="codetot-ai/${THEME_SLUG}"
 	read -rp "Composer package name [$DEFAULT_COMPOSER]: " COMPOSER_NAME
@@ -107,6 +115,7 @@ OLD_NAMESPACE="Codetot"
 OLD_THEME_NAME="WP Theme Base"
 OLD_DEV_URL="http://localhost:10086/"
 OLD_COMPOSER="codetot-ai/wp-theme-base"
+OLD_AUTHOR_EMAIL="tech@codetot.com"
 
 # Derive uppercase constant prefix from slug (hyphens → underscores)
 THEME_FUNC_PREFIX=$(echo "$THEME_SLUG" | tr '-' '_')
@@ -122,6 +131,7 @@ echo "  Constants:          CODETOT_ -> ${THEME_UPPER}_"
 echo "  Namespace:          $OLD_NAMESPACE -> $THEME_NAMESPACE"
 echo "  Dev URL:            $OLD_DEV_URL -> $DEV_URL"
 echo "  Author:             CODE TOT -> $AUTHOR_NAME"
+echo "  Author email:       $OLD_AUTHOR_EMAIL -> $AUTHOR_EMAIL"
 echo "  Composer:           $OLD_COMPOSER -> $COMPOSER_NAME"
 echo ""
 
@@ -139,12 +149,13 @@ if ! $AUTO_YES; then
 fi
 
 echo ""
-echo "Replacing in PHP files..."
 
-# PHP files: order matters — asset handles first, then text domain, to avoid double-replacement.
-# Step 1: Replace asset handle prefixes (e.g. 'codetot-bootstrap' → 'mytheme-bootstrap')
-# Must run BEFORE text domain replacement to avoid 'codetot-global-global-bootstrap'.
-echo "Replacing asset handles..."
+# ============================================================
+# STEP 1: Replace in PHP files
+# ============================================================
+echo "[1/6] Replacing in PHP files..."
+
+# Order matters: asset handles first, then text domain, to avoid double-replacement.
 find . -name "*.php" \
 	-not -path "*/vendor/*" \
 	-not -path "*/node_modules/*" \
@@ -152,7 +163,6 @@ find . -name "*.php" \
 	s/'codetot-/'${THEME_SLUG}-/g;
 "
 
-# Step 2: Replace namespace, function prefix, text domain, package tag, constants
 find . -name "*.php" \
 	-not -path "*/vendor/*" \
 	-not -path "*/node_modules/*" \
@@ -167,37 +177,86 @@ find . -name "*.php" \
 	s/\@author codetot/\@author ${THEME_SLUG}/g;
 "
 
-echo "Replacing in style.css..."
+# ============================================================
+# STEP 2: Replace in style.css
+# ============================================================
+echo "[2/6] Replacing in style.css..."
 perl -pi -e "
 	s/Theme Name: WP Theme Base/Theme Name: ${THEME_NAME}/;
 	s/Text Domain: codetot/Text Domain: ${THEME_SLUG}/;
 	s/Author: CODE TOT/Author: ${AUTHOR_NAME}/;
+	s|Author URI: https://codetot.com|Author URI: https://${THEME_SLUG}.com|;
 " style.css
 
-echo "Replacing in phpcs.xml..."
+# ============================================================
+# STEP 3: Replace in phpcs.xml
+# ============================================================
+echo "[3/6] Replacing in phpcs.xml..."
 perl -pi -e "
-	s/<element value=\"codetot\"\\/>/<element value=\"${THEME_SLUG}\"\/>/g;
+	s/<element value=\"codetot\"\\/>/<element value=\"${THEME_SLUG}\"\\/>/g;
 	s/WP Theme Base/${THEME_NAME}/g;
 	s/codetot_get_svg_icon/${THEME_FUNC_PREFIX}_get_svg_icon/g;
 " phpcs.xml
 
-echo "Replacing in package.json..."
-perl -pi -e "
-	s/\"name\": \"wp-theme-base\"/\"name\": \"${THEME_SLUG}\"/;
-	s|codetot-ai/wp-theme-base|${COMPOSER_NAME}|;
-	s/\"name\": \"CODE TOT\"/\"name\": \"${AUTHOR_NAME}\"/;
-" package.json
-
-echo "Replacing in composer.json..."
+# ============================================================
+# STEP 4: Replace in composer.json
+# ============================================================
+echo "[4/6] Replacing in composer.json..."
 perl -pi -e "
 	s|\"codetot-ai/wp-theme-base\"|\"${COMPOSER_NAME}\"|;
 	s/WordPress Theme Base[^\"]*/${THEME_NAME}/;
-	s/\"name\": \"CODE TOT\"/\"name\": \"${AUTHOR_NAME}\"/;
+	s|\"name\": \"CODE TOT\"|\"name\": \"${AUTHOR_NAME}\"|;
+	s|tech@codetot.com|${AUTHOR_EMAIL}|g;
+	s|https://codetot.com|${DEV_URL%/}/|;
 " composer.json
 
-echo "Replacing dev URL..."
-if [ -f webpack.config.js ]; then
-	perl -pi -e "s|http://localhost:10086/|${DEV_URL}/|;" webpack.config.js
+# ============================================================
+# STEP 5: Replace in package.json and other config files
+# ============================================================
+echo "[5/6] Replacing in package.json..."
+perl -pi -e "
+	s|\"name\": \"wp-theme-base\"|\"name\": \"${THEME_SLUG}\"|;
+	s|codetot-ai/wp-theme-base|${COMPOSER_NAME}|;
+	s|\"name\": \"CODE TOT\"|\"name\": \"${AUTHOR_NAME}\"|;
+	s|tech@codetot.com|${AUTHOR_EMAIL}|;
+	s|https://codetot.com|${DEV_URL%/}/|;
+" package.json
+
+echo "Replacing in README.md..."
+if [ -f README.md ]; then
+	perl -pi -e "
+		s|codetot-ai/wp-theme-base|${COMPOSER_NAME}|g;
+		s|Text domain / prefix \(codetot\)|Text domain / prefix (${THEME_SLUG})|g;
+		s|codetot-ai/wp-theme-base|${COMPOSER_NAME}|g;
+		s|WP Theme Base|${THEME_NAME}|g;
+		s|https://codetot.com|${DEV_URL%/}/|g;
+	" README.md
+fi
+
+# ============================================================
+# STEP 6: Verification
+# ============================================================
+echo "[6/6] Verifying... Checking for remaining 'codetot' references..."
+echo ""
+REMAINING=$(find . \
+	-not -path "*/node_modules/*" \
+	-not -path "*/vendor/*" \
+	-not -path "*/.git/*" \
+	-not -path "*/assets/dist/*" \
+	-not -path "*/assets/css/*" \
+	-not -path "*/assets/js/*" \
+	-not -name "package-lock.json" \
+	-not -name "composer.lock" \
+	\( -name "*.php" -o -name "*.css" -o -name "*.js" -o -name "*.json" -o -name "*.xml" -o -name "*.md" \) \
+	-print0 2>/dev/null | xargs -0 grep -l "codetot" 2>/dev/null || true)
+
+if [ -n "$REMAINING" ]; then
+	echo "WARNING: The following files still contain 'codetot' references:"
+	echo "$REMAINING" | sed 's/^/  /'
+	echo ""
+	echo "Review and update manually if needed."
+else
+	echo "All 'codetot' references have been replaced. ✓"
 fi
 
 echo ""
@@ -206,7 +265,7 @@ echo ""
 echo "Next steps:"
 echo "  1. composer install"
 echo "  2. npm install && npm run build"
-echo "  3. Verify: grep -rn 'codetot' . --include='*.php' | grep -v vendor | grep -v node_modules"
+echo "  3. Verify: npm run validate"
 echo "  4. git init && git add -A && git commit -m 'Initial ${THEME_NAME} theme'"
 echo ""
 

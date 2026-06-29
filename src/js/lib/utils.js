@@ -380,11 +380,11 @@ const isMobile = {
  * @param {String} url
  */
 const removeQueryArg = (param, url = window.location.href) => {
-	const [queryParams] = url.split('?')
+	const [urlPath, queryString] = url.split('?')
 	let preservedQueryParams = ''
 
-	if (queryParams) {
-		preservedQueryParams = queryParams
+	if (queryString) {
+		preservedQueryParams = queryString
 			.split('&')
 			.filter(
 				queryParam =>
@@ -393,7 +393,7 @@ const removeQueryArg = (param, url = window.location.href) => {
 			.join('&')
 	}
 
-	return preservedQueryParams
+	return preservedQueryParams || urlPath
 }
 
 const getQueryVar = query => {
