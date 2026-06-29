@@ -9,4 +9,10 @@ export default {
 		'<rootDir>/src/js/**/*.test.js',
 		'<rootDir>/tests/**/*.test.js',
 	],
+	collectCoverage: true,
+	collectCoverageFrom: [
+		'src/js/lib/**/*.js',
+	],
+	coverageDirectory: 'reports/coverage',
+	coverageReporters: ['text', 'lcov', 'clover'],
 };

@@ -2,6 +2,17 @@ import { defineConfig } from 'vite';
 import { resolve } from 'path';
 
 export default defineConfig({
+	server: {
+		host: '127.0.0.1',
+		port: 5173,
+		strictPort: true,
+		origin: 'http://127.0.0.1:5173',
+		cors: true,
+		hmr: {
+			host: '127.0.0.1',
+			port: 5173,
+		},
+	},
 	css: {
 		preprocessorOptions: {
 			scss: {

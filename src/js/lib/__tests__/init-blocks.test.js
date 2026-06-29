@@ -1,4 +1,5 @@
 import initBlocks from '../init-blocks'
+import { jest } from '@jest/globals'
 
 describe('init-blocks', () => {
   let container

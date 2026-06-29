@@ -1,5 +1,6 @@
 import tabs from '../tabs'
 import { trigger } from '../dom'
+import { jest } from '@jest/globals'
 
 describe('tabs', () => {
   let container
